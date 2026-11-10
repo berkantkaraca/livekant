@@ -1,4 +1,4 @@
-# Liveweb
+# Livekant
 
 Tarayıcıdan ekran, kamera ve mikrofon paylaşımı. Odayı aç, davet bağlantısını kopyala ve misafirlerin görünen adlarıyla katılmasını sağla. Aynı odada birden fazla ekran paylaşılabilir. Bir ekranı seçip tam ekran izleyebilir veya görüşme sırasında mesaj gönderebilirsin.
 

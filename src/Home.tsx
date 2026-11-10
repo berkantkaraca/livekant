@@ -34,7 +34,7 @@ export function Home({ openRoom }: { openRoom: (code: string) => void }) {
     event.preventDefault();
     const code = roomCodeFromInput(invite);
     if (code) openRoom(code);
-    else setJoinError('Geçerli bir Liveweb bağlantısı veya oda kodu gir.');
+    else setJoinError('Geçerli bir Livekant bağlantısı veya oda kodu gir.');
   }
 
   return <>
@@ -78,7 +78,7 @@ export function Home({ openRoom }: { openRoom: (code: string) => void }) {
       </section>
     </main>
     <footer className="site-footer shell">
-      <span>Liveweb</span>
+      <span>Livekant</span>
       <span><ShieldCheck size={15} /> Hesap gerektirmez</span>
     </footer>
   </>;

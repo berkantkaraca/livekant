@@ -85,7 +85,7 @@ test('mobile layout and invalid invitations are handled', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await page.getByLabel('Davetin var mı?').fill('geçersiz');
   await page.getByRole('button', { name: 'Katıl', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Geçerli bir Liveweb bağlantısı veya oda kodu gir.');
+  await expect(page.getByRole('alert')).toHaveText('Geçerli bir Livekant bağlantısı veya oda kodu gir.');
   await page.goto('/oda/AAAAAAAAAAAAAAAAAAAAAA');
   await page.getByLabel('Görünen adın').fill('Misafir');
   await page.getByRole('button', { name: 'Görüşmeye katıl' }).click();

@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { AudioLines, Check, Copy, Link2 } from 'lucide-react';
 
 export function Brand() {
-  return <a className="brand" href="/" aria-label="Liveweb ana sayfa">
+  return <a className="brand" href="/" aria-label="Livekant ana sayfa">
     <span className="brand-icon"><AudioLines size={22} aria-hidden="true" /></span>
-    <span>liveweb<span className="brand-period">.</span></span>
+    <span>livekant<span className="brand-period">.</span></span>
   </a>;
 }
 
