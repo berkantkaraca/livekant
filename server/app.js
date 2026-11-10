@@ -4,7 +4,7 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { roomCodePattern } from '../shared/invite.js';
-import { createOwner, isRoomOwner, setOwnerCookie } from './owner.js';
+import { createOwner, isRoomOwner } from './owner.js';
 
 const guestIdentityPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -51,8 +51,7 @@ export function createApp(config, rooms = new RoomServiceClient(
       departureTimeout: 180,
       maxParticipants: config.maxParticipants,
     });
-    setOwnerCookie(response, code, owner.secret, config.appOrigin?.startsWith('https:'));
-    response.status(201).json({ code });
+    response.status(201).json({ code, ownerKey: owner.secret });
   });
 
   app.post('/api/rooms/:code/token', limit(60), async (request, response) => {

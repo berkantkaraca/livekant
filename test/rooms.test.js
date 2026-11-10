@@ -52,11 +52,14 @@ test('room creation returns distinct invitation codes with a participant cap', a
   const second = await post('/api/rooms');
   assert.equal(first.status, 201);
   assert.equal(second.status, 201);
-  const { code } = await first.json();
+  const { code, ownerKey } = await first.json();
   assert.match(code, roomCodePattern);
+  assert.match(ownerKey, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(first.headers.get('cache-control'), 'no-store');
   assert.notEqual(code, (await second.json()).code);
   const { metadata, ...room } = rooms.get(code);
-  assert.match(metadata, /^liveweb-owner:v1:[\w-]{43}$/);
+  assert.match(metadata, /^liveweb-owner:v2:[\w-]{43}$/);
+  assert.ok(!metadata.includes(ownerKey));
   assert.deepEqual(room, {
     name: code, emptyTimeout: 600, departureTimeout: 180, maxParticipants: 2, numParticipants: 0,
   });
@@ -65,17 +68,18 @@ test('room creation returns distinct invitation codes with a participant cap', a
 test('only the creator can mute a microphone or remove a guest from that room', async () => {
   const created = await post('/api/rooms');
   const other = await post('/api/rooms');
-  const { code } = await created.json();
+  const { code, ownerKey } = await created.json();
   const { code: otherCode } = await other.json();
-  const setCookie = created.headers.get('set-cookie');
-  assert.ok(setCookie.includes(`Path=/api/rooms/${code}; HttpOnly; SameSite=Strict`));
-  const owner = { Cookie: setCookie.split(';')[0] };
+  assert.equal(created.headers.get('set-cookie'), null);
+  const owner = { Authorization: `Bearer ${ownerKey}` };
   const tokenPath = `/api/rooms/${code}/token`;
   const host = await (await post(tokenPath, { name: 'Deniz' }, owner)).json();
   const guest = await (await post(tokenPath, { name: 'Deniz', isHost: true })).json();
+  const cookieOnly = await (await post(tokenPath, { name: 'Deniz' }, { Cookie: `liveweb_owner=${ownerKey}` })).json();
   const crossRoom = await (await post(`/api/rooms/${otherCode}/token`, { name: 'Deniz' }, owner)).json();
   assert.equal(host.isHost, true);
   assert.equal(guest.isHost, false);
+  assert.equal(cookieOnly.isHost, false);
   assert.equal(crossRoom.isHost, false);
 
   const verifier = new TokenVerifier(config.apiKey, config.apiSecret);
@@ -98,6 +102,16 @@ test('only the creator can mute a microphone or remove a guest from that room', 
     { code, identity, sid: 'mic', muted: true },
     { code, identity, removed: true },
   ]);
+});
+
+test('existing rooms still accept the original owner cookie', async () => {
+  const { code, ownerKey } = await (await post('/api/rooms')).json();
+  const room = rooms.get(code);
+  room.metadata = room.metadata.replace('liveweb-owner:v2:', 'liveweb-owner:v1:');
+  const endpoint = `/api/rooms/${code}/token`;
+  const result = await post(endpoint, { name: 'Deniz' }, { Cookie: `liveweb_owner=${ownerKey}` });
+  assert.equal((await result.json()).isHost, true);
+  assert.equal((await (await post(endpoint, { name: 'Deniz' })).json()).isHost, false);
 });
 
 test('tokens are private, room-scoped, short-lived and identify each guest separately', async () => {

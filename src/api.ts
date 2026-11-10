@@ -1,12 +1,25 @@
 export type Session = { url: string; token: string; isHost: boolean };
 export type ModerationAction = 'mute' | 'remove';
 
-async function post<T>(path: string, body: object, signal: AbortSignal): Promise<T> {
+const tabOwnerKeys = new Map<string, string>();
+
+function ownerKey(code: string) {
+  if (tabOwnerKeys.has(code)) return tabOwnerKeys.get(code);
+  try {
+    return sessionStorage.getItem(`liveweb.owner.${code}`) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function post<T>(path: string, body: object, signal: AbortSignal, owner?: string): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (owner) headers.Authorization = `Bearer ${owner}`;
   let response: Response;
   try {
     response = await fetch(path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
       signal,
     });
@@ -21,16 +34,25 @@ async function post<T>(path: string, body: object, signal: AbortSignal): Promise
   return data;
 }
 
-export function createRoom(signal: AbortSignal) {
-  return post<{ code: string }>('/api/rooms', {}, signal);
+export async function createRoom(signal: AbortSignal) {
+  const { code, ownerKey: key } = await post<{ code: string; ownerKey: string }>('/api/rooms', {}, signal);
+  tabOwnerKeys.set(code, key);
+  try {
+    sessionStorage.setItem(`liveweb.owner.${code}`, key);
+  } catch {
+    // Ownership remains available in this page if storage is blocked.
+  }
+  return { code };
 }
 
 export function joinRoom(code: string, name: string, signal: AbortSignal) {
-  return post<Session>(`/api/rooms/${code}/token`, { name }, signal);
+  return post<Session>(`/api/rooms/${code}/token`, { name }, signal, ownerKey(code));
 }
 
 export function moderateParticipant(code: string, identity: string, action: ModerationAction) {
-  return post<{ ok: true }>(`/api/rooms/${code}/moderate`, { identity, action }, AbortSignal.timeout(15_000));
+  return post<{ ok: true }>(
+    `/api/rooms/${code}/moderate`, { identity, action }, AbortSignal.timeout(15_000), ownerKey(code),
+  );
 }
 
 export function errorMessage(error: unknown, fallback: string) {

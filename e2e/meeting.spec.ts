@@ -129,3 +129,22 @@ test('the room creator can mute and remove a guest after reloading the invite', 
     await hostContext.close();
   }
 });
+
+test('opening the invitation in a fresh tab keeps the host and guest separate', async ({ context, page: host }) => {
+  await host.goto('/');
+  await host.getByRole('button', { name: 'Oda oluştur' }).click();
+  await expect(host).toHaveURL(/\/oda\/[A-Za-z0-9_-]{22}$/);
+  await join(host, 'Deniz');
+
+  const guest = await context.newPage();
+  await guest.goto(host.url());
+  await join(guest, 'Ece');
+  await expect(host.getByText('Bağlı · 2 kişi', { exact: true })).toBeVisible();
+  await guest.getByRole('button', { name: 'Katılımcılar' }).click();
+  await expect(guest.getByRole('button', { name: /Odadan çıkar/ })).toHaveCount(0);
+  await host.getByRole('button', { name: 'Katılımcılar' }).click();
+  await host.getByRole('button', { name: 'Ece: Odadan çıkar' }).click();
+  await host.getByRole('button', { name: 'Katılımcıyı çıkar' }).click();
+  await expect(guest.getByRole('heading', { name: 'Odadan çıkarıldın.' })).toBeVisible();
+  await expect(host.getByText('Bağlı · 1 kişi', { exact: true })).toBeVisible();
+});

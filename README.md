@@ -2,7 +2,7 @@
 
 Tarayıcıdan ekran, kamera ve mikrofon paylaşımı. Odayı aç, davet bağlantısını kopyala ve misafirlerin görünen adlarıyla katılmasını sağla. Aynı odada birden fazla ekran paylaşılabilir. Bir ekranı seçip tam ekran izleyebilir veya görüşme sırasında mesaj gönderebilirsin.
 
-Odayı açtığın tarayıcıda **Katılımcılar** panelinden misafirlerin mikrofonunu kapatabilir ve onay vererek oturumlarını sonlandırabilirsin. Mikrofonu kapatılan misafir kendi mikrofonunu yeniden açabilir. Odadan çıkarılan misafir geçerli davet bağlantısıyla yeniden katılabilir.
+Odayı açtığın sekmede **Katılımcılar** panelinden misafirlerin mikrofonunu kapatabilir ve onay vererek oturumlarını sonlandırabilirsin. Sekmeyi yenilediğinde oda sahibi yetkin korunur. Davet bağlantısını yeni bir sekmede açan kişi misafir olarak katılır. Mikrofonu kapatılan misafir kendi mikrofonunu yeniden açabilir. Odadan çıkarılan misafir geçerli davet bağlantısıyla yeniden katılabilir.
 
 ## Yerelde çalıştır
 
