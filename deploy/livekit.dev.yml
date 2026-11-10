@@ -1,0 +1,17 @@
+port: 7880
+rtc:
+  node_ip: 127.0.0.1
+  use_external_ip: false
+  tcp_port: 7881
+  udp_port: 7882
+keys:
+  devkey: secret
+room:
+  auto_create: false
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: audio/red
+    - mime: video/h264
+    - mime: video/vp8
+    - mime: video/vp9
+    - mime: video/av1

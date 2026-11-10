@@ -1,0 +1,146 @@
+name: liveweb
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      HOST: 127.0.0.1
+      PORT: 13000
+      APP_ORIGIN: https://${APP_DOMAIN:?APP_DOMAIN gerekli}
+      LIVEKIT_PUBLIC_URL: wss://${RTC_DOMAIN:?RTC_DOMAIN gerekli}
+      LIVEKIT_SERVER_URL: http://127.0.0.1:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?LIVEKIT_API_KEY gerekli}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET gerekli}
+      ROOM_MAX_PARTICIPANTS: ${ROOM_MAX_PARTICIPANTS:-12}
+      TRUST_PROXY: loopback
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:13000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+  livekit:
+    image: livekit/livekit-server:v1.13.9
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?LIVEKIT_API_KEY gerekli}: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET gerekli}"
+    command: ["--config", "/etc/livekit.yaml"]
+    configs:
+      - source: livekit
+        target: /etc/livekit.yaml
+  caddy:
+    image: livekit/caddyl4@sha256:9dd090159a6042a907dbff0ce9dda27a21d2a559dc7b03b60a8e6b1b60b8348e
+    restart: unless-stopped
+    network_mode: host
+    command: ["run", "--config", "/etc/liveweb/caddy.json"]
+    configs:
+      - source: caddy
+        target: /etc/liveweb/caddy.json
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  caddy-data:
+
+configs:
+  livekit:
+    content: |
+      port: 7880
+      bind_addresses: ["127.0.0.1"]
+      rtc:
+        use_external_ip: true
+        tcp_port: 7881
+        udp_port: 7882
+      turn:
+        enabled: true
+        domain: "${TURN_DOMAIN:?TURN_DOMAIN gerekli}"
+        external_tls: true
+        proxy_protocol: true
+        tls_port: 5349
+        udp_port: 3478
+      room:
+        auto_create: false
+        enabled_codecs:
+          - mime: audio/opus
+          - mime: audio/red
+          - mime: video/h264
+          - mime: video/vp8
+          - mime: video/vp9
+          - mime: video/av1
+  caddy:
+    content: |
+      {
+        "admin": { "disabled": true },
+        "storage": { "module": "file_system", "root": "/data" },
+        "apps": {
+          "tls": {
+            "certificates": {
+              "automate": ["${APP_DOMAIN:?APP_DOMAIN gerekli}", "${RTC_DOMAIN:?RTC_DOMAIN gerekli}", "${TURN_DOMAIN:?TURN_DOMAIN gerekli}"]
+            }
+          },
+          "http": {
+            "servers": {
+              "redirect": {
+                "listen": [":80"],
+                "automatic_https": { "disable": true },
+                "routes": [{
+                  "handle": [{
+                    "handler": "static_response",
+                    "status_code": 308,
+                    "headers": { "Location": ["https://${APP_DOMAIN:?APP_DOMAIN gerekli}{http.request.uri}"] }
+                  }]
+                }]
+              },
+              "frontend": {
+                "listen": ["127.0.0.1:17880"],
+                "protocols": ["h1"],
+                "automatic_https": { "disable": true },
+                "listener_wrappers": [{ "wrapper": "proxy_protocol", "allow": ["127.0.0.1/32"], "fallback_policy": "reject" }],
+                "read_header_timeout": "10s",
+                "routes": [{
+                  "handle": [
+                    { "handler": "headers", "response": { "set": { "Strict-Transport-Security": ["max-age=31536000"] } } },
+                    {
+                      "handler": "reverse_proxy",
+                      "headers": { "request": { "set": { "X-Forwarded-Proto": ["https"] } } },
+                      "upstreams": [{ "dial": "127.0.0.1:13000" }]
+                    }
+                  ]
+                }]
+              }
+            }
+          },
+          "layer4": {
+            "servers": {
+              "https_and_turn": {
+                "listen": [":443"],
+                "routes": [
+                  {
+                    "match": [{ "tls": { "sni": ["${TURN_DOMAIN:?TURN_DOMAIN gerekli}"] } }],
+                    "handle": [
+                      { "handler": "tls" },
+                      { "handler": "proxy", "proxy_protocol": "v2", "upstreams": [{ "dial": ["127.0.0.1:5349"] }] }
+                    ]
+                  },
+                  {
+                    "match": [{ "tls": { "sni": ["${RTC_DOMAIN:?RTC_DOMAIN gerekli}"] } }],
+                    "handle": [
+                      { "handler": "tls", "connection_policies": [{ "alpn": ["http/1.1"] }] },
+                      { "handler": "proxy", "upstreams": [{ "dial": ["127.0.0.1:7880"] }] }
+                    ]
+                  },
+                  {
+                    "match": [{ "tls": { "sni": ["${APP_DOMAIN:?APP_DOMAIN gerekli}"] } }],
+                    "handle": [
+                      { "handler": "tls", "connection_policies": [{ "alpn": ["http/1.1"] }] },
+                      { "handler": "proxy", "proxy_protocol": "v2", "upstreams": [{ "dial": ["127.0.0.1:17880"] }] }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
