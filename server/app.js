@@ -2,8 +2,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { roomCodePattern } from '../shared/invite.js';
+import { createOwner, isRoomOwner, setOwnerCookie } from './owner.js';
+
+const guestIdentityPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export function createApp(config, rooms = new RoomServiceClient(
   config.serverUrl, config.apiKey, config.apiSecret, { requestTimeout: 5 },
@@ -40,12 +43,15 @@ export function createApp(config, rooms = new RoomServiceClient(
 
   app.post('/api/rooms', limit(10), async (_request, response) => {
     const code = randomBytes(16).toString('base64url');
+    const owner = createOwner();
     await rooms.createRoom({
       name: code,
+      metadata: owner.metadata,
       emptyTimeout: 600,
       departureTimeout: 180,
       maxParticipants: config.maxParticipants,
     });
+    setOwnerCookie(response, code, owner.secret, config.appOrigin?.startsWith('https:'));
     response.status(201).json({ code });
   });
 
@@ -63,8 +69,9 @@ export function createApp(config, rooms = new RoomServiceClient(
       return response.status(409).json({ error: 'Oda dolu. Bir katılımcı ayrılınca tekrar deneyebilirsin.' });
     }
 
+    const isHost = isRoomOwner(request, room);
     const token = new AccessToken(config.apiKey, config.apiSecret, {
-      identity: randomUUID(),
+      identity: isHost ? `host-${code}` : randomUUID(),
       name,
       ttl: '5m',
     });
@@ -75,7 +82,36 @@ export function createApp(config, rooms = new RoomServiceClient(
       canSubscribe: true,
       canPublishData: true,
     });
-    response.json({ url: config.browserUrl, token: await token.toJwt() });
+    response.json({ url: config.browserUrl, token: await token.toJwt(), isHost });
+  });
+
+  app.post('/api/rooms/:code/moderate', limit(60), async (request, response) => {
+    const { code } = request.params;
+    const { identity, action } = request.body ?? {};
+    if (!roomCodePattern.test(code) || typeof identity !== 'string' || !guestIdentityPattern.test(identity) ||
+        (action !== 'mute' && action !== 'remove')) {
+      return response.status(400).json({ error: 'Geçerli bir katılımcı ve işlem seç.' });
+    }
+    const [room] = await rooms.listRooms([code]);
+    if (room?.name !== code || !isRoomOwner(request, room)) {
+      return response.status(403).json({ error: 'Bu işlemi yalnızca oda sahibi yapabilir.' });
+    }
+
+    try {
+      if (action === 'remove') {
+        await rooms.removeParticipant(code, identity);
+      } else {
+        const participant = await rooms.getParticipant(code, identity);
+        const mic = participant.tracks.find((track) => track.source === TrackSource.MICROPHONE);
+        if (mic && !mic.muted) await rooms.mutePublishedTrack(code, identity, mic.sid, true);
+      }
+    } catch (error) {
+      if (error.code === 'not_found') {
+        return response.status(404).json({ error: 'Katılımcı artık odada değil veya mikrofonu kapalı.' });
+      }
+      throw error;
+    }
+    response.json({ ok: true });
   });
 
   app.use('/api', (_request, response) => response.status(404).json({ error: 'İstek bulunamadı.' }));
