@@ -241,7 +241,7 @@ export default function Call({ code, session, onExit }: {
           disabled={!connected || !!pending} onClick={() => void mediaAction('mic', () =>
             local.setMicrophoneEnabled(!local.isMicrophoneEnabled,
               { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-              { audioPreset: AudioPresets.music, red: true }))} />
+              { audioPreset: AudioPresets.music, red: true, stopMicTrackOnMute: true }))} />
         <Control icon={local.isCameraEnabled ? Camera : CameraOff} label="Kamera"
           title={local.isCameraEnabled ? 'Kamerayı kapat' : 'Kamerayı aç'} pressed={local.isCameraEnabled}
           disabled={!connected || !!pending} onClick={() => void mediaAction('camera', () =>

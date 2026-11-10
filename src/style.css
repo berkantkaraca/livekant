@@ -101,7 +101,7 @@ input[aria-invalid="true"] { border-color: var(--error); }
 .join-input input:focus-visible { outline-offset: 2px; }
 .join-input + .field-error { margin-top: 8px; }
 
-.preview-scene { position: relative; isolation: isolate; display: grid; place-items: center; min-width: 0; padding: 36px 20px 60px; }
+.preview-scene { position: relative; isolation: isolate; display: grid; place-items: center; min-width: 0; overflow: clip; padding: 36px 20px 60px; }
 .preview-scene::before { content: ""; position: absolute; inset: -36px -18px; z-index: -2; background: radial-gradient(ellipse, #39266377 0%, #1b163566 48%, transparent 72%); pointer-events: none; }
 .preview-grid { position: absolute; inset: 0; z-index: -1; background-image: linear-gradient(90deg, #a58beb16 1px, transparent 1px), linear-gradient(#a58beb16 1px, transparent 1px); background-size: 32px 32px; mask-image: radial-gradient(ellipse, #000 35%, transparent 77%); }
 .preview-window { width: 100%; max-width: 560px; border: 1px solid #4a3d65; border-radius: 19px; background: #181625; box-shadow: 0 34px 90px #05040985, inset 0 1px #ffffff0b; }
