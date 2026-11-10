@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
-  AudioPresets, ConnectionQuality, ConnectionState, Room, RoomEvent, Track,
+  AudioPresets, ConnectionQuality, ConnectionState, DisconnectReason, Room, RoomEvent, Track,
 } from 'livekit-client';
 import type { Participant, TrackPublication } from 'livekit-client';
 import {
   Activity, ArrowLeft, AudioLines, Camera, CameraOff, ChevronDown, LogOut, Maximize,
-  MessageSquare, Mic, MicOff, Monitor, MonitorOff, MonitorUp, Send, Settings2, Users, Volume2, X,
+  MessageSquare, Mic, MicOff, Monitor, MonitorOff, MonitorUp, Send, Settings2, UserMinus, Users, Volume2, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Brand, Invite } from './common';
-import type { Session } from './api';
+import { errorMessage, moderateParticipant } from './api';
+import type { ModerationAction, Session } from './api';
 import { mediaError, readVideoStats, startScreen } from './media';
 import type { ScreenProfile, VideoSample } from './media';
 
@@ -36,6 +37,7 @@ export default function Call({ code, session, onExit }: {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [finished, setFinished] = useState(false);
+  const [removed, setRemoved] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [profile, setProfile] = useState<ScreenProfile>('text');
@@ -52,8 +54,11 @@ export default function Call({ code, session, onExit }: {
     title.current?.focus();
     const controller = new AbortController();
     const refresh = () => redraw((value) => value + 1);
-    const disconnected = () => {
-      if (!controller.signal.aborted) setFinished(true);
+    const disconnected = (reason?: DisconnectReason) => {
+      if (!controller.signal.aborted) {
+        setRemoved(reason === DisconnectReason.PARTICIPANT_REMOVED);
+        setFinished(true);
+      }
     };
     roomEvents.forEach((event) => room.on(event, refresh));
     room.on(RoomEvent.Disconnected, disconnected);
@@ -143,8 +148,8 @@ export default function Call({ code, session, onExit }: {
 
   if (finished) return <><header className="site-header shell"><Brand /></header>
     <main className="shell missing" id="main">
-      <h1>Oda bağlantısı kapandı.</h1>
-      <p role="status">{error || 'Odaya dönüp yeniden katılabilirsin.'}</p>
+      <h1>{removed ? 'Odadan çıkarıldın.' : 'Oda bağlantısı kapandı.'}</h1>
+      <p role="status">{removed ? 'Oda sahibi görüşme oturumunu sonlandırdı.' : error || 'Odaya dönüp yeniden katılabilirsin.'}</p>
       <button className="button primary" onClick={onExit}><ArrowLeft size={18} /> Katılım ekranına dön</button>
     </main>
   </>;
@@ -194,11 +199,8 @@ export default function Call({ code, session, onExit }: {
           <div className="panel-header"><h2>{panelTitle[panel]}</h2>
             <button className="icon-button" onClick={() => openPanel(panel)} aria-label="Paneli kapat"><X size={18} /></button>
           </div>
-          {panel === 'people' && <ul className="people-list">{people.map((person) => <li key={person.identity || 'local'}>
-            <span className="avatar">{initials(personName(person))}</span>
-            <span>{personName(person)}{person === local && <small> (Sen)</small>}</span>
-            {person.isMicrophoneEnabled ? <Mic size={17} aria-label="Mikrofon açık" /> : <MicOff size={17} aria-label="Mikrofon kapalı" />}
-          </li>)}</ul>}
+          {panel === 'people' && <ParticipantList people={people} local={local} code={code}
+            canModerate={connected && session.isHost} isHost={session.isHost} />}
           {panel === 'chat' && <Chat messages={messages} connected={connected} send={send} />}
           {panel === 'settings' && <div className="settings-panel">
             <label htmlFor="screen-profile">Ekran paylaşımı profili</label>
@@ -274,6 +276,68 @@ function personName(person: Participant) {
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase('tr');
+}
+
+function ParticipantList({ people, local, code, canModerate, isHost }: {
+  people: Participant[]; local: Participant; code: string; canModerate: boolean; isHost: boolean;
+}) {
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
+
+  async function moderate(person: Participant, action: ModerationAction) {
+    if (!canModerate || busy) return;
+    setBusy(true);
+    setFeedback(undefined);
+    try {
+      await moderateParticipant(code, person.identity, action);
+      setFeedback({
+        text: action === 'mute' ? `${personName(person)}: Mikrofon kapatıldı.` : `${personName(person)} odadan çıkarıldı.`,
+        error: false,
+      });
+      setConfirm(null);
+    } catch (failure) {
+      const fallback = 'İşlem tamamlanamadı. Tekrar dene.';
+      setFeedback({ text: failure instanceof DOMException ? fallback : errorMessage(failure, fallback), error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <ul className="people-list">{people.map((person) => {
+      const name = personName(person);
+      const isLocal = person === local;
+      const microphone = person.isMicrophoneEnabled;
+      const MicrophoneIcon = microphone ? Mic : MicOff;
+      return <li key={person.identity || 'local'}>
+        <span className="avatar" aria-hidden="true">{initials(name)}</span>
+        <span>{name}{isLocal && <small> ({isHost ? 'Oda sahibi' : 'Sen'})</small>}</span>
+        {isHost && !isLocal ? <div className="participant-actions">
+          <button className="icon-button" title={microphone ? 'Mikrofonu kapat' : 'Mikrofon kapalı'}
+            aria-label={`${name}: ${microphone ? 'Mikrofonu kapat' : 'Mikrofon kapalı'}`}
+            disabled={!canModerate || busy || !microphone} onClick={() => void moderate(person, 'mute')}>
+            <MicOff size={17} aria-hidden="true" />
+          </button>
+          <button className="icon-button remove-participant" title="Odadan çıkar" aria-label={`${name}: Odadan çıkar`}
+            aria-expanded={confirm === person.identity} disabled={!canModerate || busy}
+            onClick={() => setConfirm(confirm === person.identity ? null : person.identity)}>
+            <UserMinus size={17} aria-hidden="true" />
+          </button>
+        </div> : <MicrophoneIcon size={17} role="img" aria-label={microphone ? 'Mikrofon açık' : 'Mikrofon kapalı'} />}
+        {confirm === person.identity && <div className="remove-confirmation">
+          <p>{name} odadan çıkarılsın mı?</p>
+          <div>
+            <button className="button subtle compact" disabled={busy} onClick={() => setConfirm(null)}>Vazgeç</button>
+            <button className="button danger compact" disabled={busy || !canModerate}
+              onClick={() => void moderate(person, 'remove')}>Katılımcıyı çıkar</button>
+          </div>
+        </div>}
+      </li>;
+    })}</ul>
+    {feedback && <p className={`participant-feedback ${feedback.error ? 'field-error' : 'panel-note'}`}
+      role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
+  </>;
 }
 
 function videoSources(people: Participant[], source: Track.Source): VideoSource[] {

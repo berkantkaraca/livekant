@@ -1,4 +1,5 @@
-export type Session = { url: string; token: string };
+export type Session = { url: string; token: string; isHost: boolean };
+export type ModerationAction = 'mute' | 'remove';
 
 async function post<T>(path: string, body: object, signal: AbortSignal): Promise<T> {
   let response: Response;
@@ -26,6 +27,10 @@ export function createRoom(signal: AbortSignal) {
 
 export function joinRoom(code: string, name: string, signal: AbortSignal) {
   return post<Session>(`/api/rooms/${code}/token`, { name }, signal);
+}
+
+export function moderateParticipant(code: string, identity: string, action: ModerationAction) {
+  return post<{ ok: true }>(`/api/rooms/${code}/moderate`, { identity, action }, AbortSignal.timeout(15_000));
 }
 
 export function errorMessage(error: unknown, fallback: string) {

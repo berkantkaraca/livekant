@@ -91,3 +91,41 @@ test('mobile layout and invalid invitations are handled', async ({ page }) => {
   await page.getByRole('button', { name: 'Görüşmeye katıl' }).click();
   await expect(page.getByRole('alert')).toContainText('Oda bulunamadı.');
 });
+
+test('the room creator can mute and remove a guest after reloading the invite', async ({ browser, baseURL }) => {
+  const hostContext = await browser.newContext({ baseURL });
+  const guestContext = await browser.newContext({ baseURL, permissions: ['microphone'] });
+  try {
+    const host = await hostContext.newPage();
+    const guest = await guestContext.newPage();
+    await host.goto('/');
+    await host.getByRole('button', { name: 'Oda oluştur' }).click();
+    await expect(host).toHaveURL(/\/oda\/[A-Za-z0-9_-]{22}$/);
+    await host.reload();
+    await join(host, 'Deniz');
+    await guest.goto(host.url());
+    await join(guest, 'Ece');
+
+    await guest.getByRole('button', { name: 'Mikrofonu aç' }).click();
+    await expect(guest.getByRole('button', { name: 'Mikrofonu kapat', exact: true })).toBeVisible();
+    await guest.getByRole('button', { name: 'Katılımcılar' }).click();
+    await expect(guest.getByRole('button', { name: /Odadan çıkar/ })).toHaveCount(0);
+
+    await host.getByRole('button', { name: 'Katılımcılar' }).click();
+    await expect(host.getByText('Deniz (Oda sahibi)')).toBeVisible();
+    await host.getByRole('button', { name: 'Ece: Mikrofonu kapat' }).click();
+    await expect(guest.getByRole('button', { name: 'Mikrofonu aç', exact: true })).toBeEnabled();
+    await expect(host.getByRole('button', { name: 'Ece: Mikrofon kapalı' })).toBeDisabled();
+
+    await host.getByRole('button', { name: 'Ece: Odadan çıkar' }).click();
+    await host.getByRole('button', { name: 'Vazgeç' }).click();
+    await expect(guest.getByText('Bağlı · 2 kişi', { exact: true })).toBeVisible();
+    await host.getByRole('button', { name: 'Ece: Odadan çıkar' }).click();
+    await host.getByRole('button', { name: 'Katılımcıyı çıkar' }).click();
+    await expect(guest.getByRole('heading', { name: 'Odadan çıkarıldın.' })).toBeVisible();
+    await expect(host.getByText('Bağlı · 1 kişi', { exact: true })).toBeVisible();
+  } finally {
+    await guestContext.close();
+    await hostContext.close();
+  }
+});

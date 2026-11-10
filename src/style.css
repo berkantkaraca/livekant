@@ -199,6 +199,12 @@ input[aria-invalid="true"] { border-color: var(--error); }
 .people-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 57px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .people-list li:last-child { border-bottom: 0; }
 .people-list small, .people-list li > svg { color: var(--muted); }
+.participant-actions { display: flex; gap: 8px; }
+.remove-participant, .button.danger { color: var(--error); background: #3c202d; border-color: #6b374b; }
+.remove-participant:hover:enabled, .button.danger:hover:enabled { background: #542c3d; border-color: var(--error); }
+.remove-confirmation { grid-column: 1 / -1; padding: 8px 0 12px; font-size: .875rem; }
+.remove-confirmation > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.participant-feedback { padding: 8px 15px 12px; overflow-wrap: anywhere; }
 .chat-history { flex: 1; min-height: 120px; max-height: 52vh; overflow: auto; padding: 14px; }
 .chat-message { width: fit-content; max-width: 100%; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); overflow-wrap: anywhere; }
 .chat-message.mine { margin-left: auto; background: #29213e; }
