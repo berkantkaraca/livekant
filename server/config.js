@@ -25,7 +25,7 @@ export function loadConfig(env = process.env) {
     host: env.HOST ?? '127.0.0.1',
     port: integer(env.PORT ?? '3000', 1, 65535, 'PORT'),
     maxParticipants: integer(env.ROOM_MAX_PARTICIPANTS ?? '12', 2, 100, 'ROOM_MAX_PARTICIPANTS'),
-    trustProxy: env.TRUST_PROXY === 'loopback' ? 'loopback' : false,
+    trustProxy: env.TRUST_PROXY === '1' ? 1 : env.TRUST_PROXY === 'loopback' ? 'loopback' : false,
   };
 }
 

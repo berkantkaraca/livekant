@@ -47,6 +47,12 @@ Arayüzü değiştirirken bir terminalde `npm run api`, diğerinde `npm run dev`
 
 Bir davet bağlantısını bilen herkes odaya katılabilir. Varsayılan sınır 12 katılımcıdır. Oda açıldıktan sonra 10 dakika içinde kimse katılmazsa veya son katılımcının ayrılmasından sonra üç dakika geçerse oda kapanır. Katılım anahtarı sunucuda imzalanır ve ilk bağlantı için beş dakika geçerlidir. Görüşmeler kaydedilmez ve sohbet geçmişi kalıcı olarak saklanmaz.
 
+### Coolify ile kurulum
+
+Coolify’da Git deposunu Docker Compose uygulaması olarak ekle ve Compose dosyası olarak `/compose.coolify.yml` seç. HTTPS alan adlarını `app` için iç port `13000`, `livekit` için iç port `7880` olacak şekilde eşleştir. Bu dosya, Coolify’ın `https` girişini ve `letsencrypt` sertifika çözümleyicisini kullanan Traefik yapılandırmasına göre hazırlanmıştır.
+
+Coolify’ın çalışma zamanı ortam değişkenlerinde `APP_DOMAIN`, `RTC_DOMAIN`, `TURN_DOMAIN`, `MEDIA_PUBLIC_IP`, `PROXY_NETWORK_CIDR`, `LIVEKIT_API_KEY` ve `LIVEKIT_API_SECRET` değerlerini gir. Alan adlarında protokol veya port kullanma. TURN alan adı doğrudan sunucunun genel IP adresine çözülmeli. `PROXY_NETWORK_CIDR` değerini Traefik’in LiveKit’e bağlandığı Docker ağının adres aralığına göre ayarla. Coolify’da etiket kaçışını kapat ve yukarıdaki üç medya portunun gelen trafiğine izin ver.
+
 ## Yayın kalitesi
 
 | Ayar | Hedef |
