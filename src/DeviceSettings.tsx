@@ -18,9 +18,11 @@ function selectedDevice(room: Room, kind: InputKind) {
   return value && !Array.isArray(value) && typeof value.exact === 'string' ? value.exact : 'default';
 }
 
-export function DeviceSettings({ room, disabled, runAction }: {
+export function DeviceSettings({ room, disabled, mirrorCamera, onMirrorCameraChange, runAction }: {
   room: Room;
   disabled: boolean;
+  mirrorCamera: boolean;
+  onMirrorCameraChange: (mirror: boolean) => void;
   runAction: (action: () => Promise<void>, onError: (message: string) => void) => Promise<void>;
 }) {
   const [devices, setDevices] = useState<MediaDeviceInfo[] | null>(null);
@@ -104,5 +106,9 @@ export function DeviceSettings({ room, disabled, runAction }: {
       </div>;
     }) : <p className="panel-note">Bu tarayıcı cihaz seçimini desteklemiyor.</p>}
     {error && <p className="field-error" role="alert">{error}</p>}
+    <label className="check-row">
+      <input type="checkbox" checked={mirrorCamera} onChange={(event) => onMirrorCameraChange(event.target.checked)} />
+      Kendi kamera önizlememi aynala
+    </label>
   </fieldset>;
 }

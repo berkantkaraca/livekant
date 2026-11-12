@@ -87,7 +87,7 @@ function RoomEntry({ code }: { code: string }) {
         <form className="entry-form" onSubmit={join}>
           <label htmlFor="name">Görünen adın</label>
           <input id="name" value={name} onChange={(event) => { setName(event.target.value); setError(''); }}
-            required maxLength={40} autoComplete="nickname" placeholder="Örneğin Deniz" disabled={busy}
+            required maxLength={40} autoComplete="nickname" placeholder="Örneğin Tutku" disabled={busy}
             aria-describedby={error ? 'join-error' : undefined} />
           {error && <p className="field-error" id="join-error" role="alert">{error}</p>}
           <button className="button primary" disabled={busy} type="submit">{busy ? 'Katılınıyor…' : 'Görüşmeye katıl'} <ArrowRight size={18} /></button>

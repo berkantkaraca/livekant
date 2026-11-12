@@ -202,7 +202,7 @@ input[aria-invalid="true"] { border-color: var(--error); }
 .layout-split .person-tile, .layout-cameras .person-tile { width: 100%; height: auto; aspect-ratio: 16 / 10; }
 .person-tile.speaking { border-color: var(--green); }
 .person-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #07070c; }
-.local-video { transform: scaleX(-1); }
+.mirrored-video { transform: scaleX(-1); }
 .avatar { display: grid; place-items: center; flex: none; width: 39px; height: 39px; border: 1px solid #5d4c7b; border-radius: 50%; background: #302645; color: #dfd2ff; font-size: .82rem; font-weight: 700; }
 .tile-name { position: absolute; bottom: 0; inset-inline: 0; display: flex; align-items: center; gap: 5px; padding: 5px 7px; background: #11111cdc; font-size: .73rem; }
 .tile-name span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }

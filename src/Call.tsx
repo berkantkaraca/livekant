@@ -43,6 +43,7 @@ export default function Call({ code, session, onExit }: {
   const [pending, setPending] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [layout, setLayout] = useState<CallLayout>('content');
+  const [mirrorCamera, setMirrorCamera] = useState(true);
   const [profile, setProfile] = useState<ScreenProfile>('text');
   const [withAudio, setWithAudio] = useState(true);
   const [selectedScreen, setSelectedScreen] = useState('');
@@ -197,7 +198,8 @@ export default function Call({ code, session, onExit }: {
             </div>}
           </div>
           <div className="people-strip" aria-label="Katılımcı kameraları">
-            {people.map((person) => <PersonTile key={person.identity || 'local'} person={person} local={person === local} />)}
+            {people.map((person) => <PersonTile key={person.identity || 'local'} person={person}
+              local={person === local} mirror={mirrorCamera} />)}
           </div>
         </div>
         {panel && <aside className="call-panel" aria-label={panelTitle[panel]}>
@@ -223,6 +225,7 @@ export default function Call({ code, session, onExit }: {
               </div>
             </fieldset>
             <DeviceSettings room={room} disabled={!connected || !!pending}
+              mirrorCamera={mirrorCamera} onMirrorCameraChange={setMirrorCamera}
               runAction={(action, onError) => mediaAction('devices', action, onError)} />
             <fieldset className="settings-group">
               <legend>Ekran paylaşımı</legend>
@@ -386,10 +389,10 @@ function MediaElement({ track, className }: { track: Track; className?: string }
     : <video ref={(node) => { element.current = node; }} className={className} autoPlay playsInline muted />;
 }
 
-function PersonTile({ person, local }: { person: Participant; local: boolean }) {
+function PersonTile({ person, local, mirror }: { person: Participant; local: boolean; mirror: boolean }) {
   const camera = person.getTrackPublication(Track.Source.Camera);
   return <div className={`person-tile ${person.isSpeaking ? 'speaking' : ''}`}>
-    {camera?.track && !camera.isMuted ? <MediaElement track={camera.track} className={local ? 'local-video' : undefined} /> :
+    {camera?.track && !camera.isMuted ? <MediaElement track={camera.track} className={local && mirror ? 'mirrored-video' : undefined} /> :
       <span className="avatar">{initials(personName(person))}</span>}
     <span className="tile-name">
       {person.isMicrophoneEnabled ? <Mic size={13} /> : <MicOff size={13} />}

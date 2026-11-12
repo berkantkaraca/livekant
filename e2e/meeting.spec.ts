@@ -23,6 +23,7 @@ test('two isolated users exchange screen, audio, camera and chat in a real room'
     await host.goto('/');
     await host.getByRole('button', { name: 'Oda oluştur' }).click();
     await expect(host).toHaveURL(/\/oda\/[A-Za-z0-9_-]{22}$/);
+    await expect(host.getByLabel('Görünen adın')).toHaveAttribute('placeholder', 'Örneğin Tutku');
     await host.getByRole('button', { name: 'Davet bağlantısı' }).click();
     await expect(host.getByRole('button', { name: 'Kopyalandı' })).toBeVisible();
     const invite = await host.evaluate(() => navigator.clipboard.readText());
@@ -59,6 +60,17 @@ test('two isolated users exchange screen, audio, camera and chat in a real room'
 
     await host.getByRole('button', { name: 'Kamerayı aç' }).click();
     await expectVideo(guest.locator('.person-tile video'));
+    const ownVideo = host.locator('.person-tile video');
+    const receivedVideo = guest.locator('.person-tile video');
+    const mirror = host.getByRole('checkbox', { name: 'Kendi kamera önizlememi aynala' });
+    await expect(mirror).toBeChecked();
+    await expect(ownVideo).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
+    await mirror.uncheck();
+    await expect(ownVideo).toHaveCSS('transform', 'none');
+    await expect(receivedVideo).toHaveCSS('transform', 'none');
+    await mirror.check();
+    await expect(ownVideo).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
+    await expect(receivedVideo).toHaveCSS('transform', 'none');
     await host.getByRole('button', { name: 'Mikrofonu aç' }).click();
     await expect.poll(() => guest.locator('audio').evaluateAll((elements) =>
       elements.some((audio) => (audio as HTMLAudioElement).currentTime > 0),
