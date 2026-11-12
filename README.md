@@ -4,6 +4,8 @@ Tarayıcıdan ekran, kamera ve mikrofon paylaşımı. Odayı aç, davet bağlant
 
 Odayı açtığın sekmede **Katılımcılar** panelinden misafirlerin mikrofonunu kapatabilir ve onay vererek oturumlarını sonlandırabilirsin. Sekmeyi yenilediğinde oda sahibi yetkin korunur. Davet bağlantısını yeni bir sekmede açan kişi misafir olarak katılır. Mikrofonu kapatılan misafir kendi mikrofonunu yeniden açabilir. Odadan çıkarılan misafir geçerli davet bağlantısıyla yeniden katılabilir.
 
+**Yayın ayarları** panelinden mikrofon ve kamera kaynağını değiştirebilirsin. Tarayıcı cihazları gizliyorsa **Mikrofonları göster** veya **Kameraları göster** düğmesiyle izin isteyebilirsin. **Görüşme yerleşimi** ayarı paylaşılan ekranı ya da kameraları öne çıkarır veya ikisini yan yana gösterir. Yerleşim seçimin yalnızca kendi ekranını etkiler.
+
 ## Yerelde çalıştır
 
 Node.js 24, npm ve Docker Compose gerekir. Proje klasöründe:

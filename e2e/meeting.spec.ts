@@ -36,12 +36,46 @@ test('two isolated users exchange screen, audio, camera and chat in a real room'
     await join(guest, 'Ece');
     for (const page of [host, guest]) await expect(page.getByText('Bağlı · 2 kişi', { exact: true })).toBeVisible();
 
+    await host.evaluate(() => {
+      const media = navigator.mediaDevices;
+      const capture = media.getUserMedia.bind(media);
+      const requests: MediaStreamConstraints[] = [];
+      Object.assign(window, { captureRequests: requests });
+      media.getUserMedia = (constraints) => {
+        if (constraints) requests.push(constraints);
+        return capture(constraints);
+      };
+    });
+    await host.getByRole('button', { name: 'Yayın ayarları' }).click();
+    const camera = host.getByLabel('Kamera kaynağı');
+    const microphone = host.getByLabel('Mikrofon kaynağı');
+    const cameraId = await camera.locator('option').nth(1).getAttribute('value');
+    const microphoneId = await microphone.locator('option').nth(1).getAttribute('value');
+    await camera.selectOption(cameraId!);
+    await microphone.selectOption(microphoneId!);
+    await expect(host.getByRole('button', { name: 'Kamerayı aç' })).toBeEnabled();
+    await expect(host.getByRole('button', { name: 'Mikrofonu aç' })).toBeEnabled();
+    expect(await host.evaluate(() => (window as Window & { captureRequests: MediaStreamConstraints[] }).captureRequests)).toEqual([]);
+
     await host.getByRole('button', { name: 'Kamerayı aç' }).click();
     await expectVideo(guest.locator('.person-tile video'));
     await host.getByRole('button', { name: 'Mikrofonu aç' }).click();
     await expect.poll(() => guest.locator('audio').evaluateAll((elements) =>
       elements.some((audio) => (audio as HTMLAudioElement).currentTime > 0),
     )).toBe(true);
+    expect(await host.evaluate(() => (window as Window & { captureRequests: MediaStreamConstraints[] }).captureRequests))
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ video: expect.objectContaining({ deviceId: { exact: cameraId } }) }),
+        expect.objectContaining({ audio: expect.objectContaining({ deviceId: { exact: microphoneId } }) }),
+      ]));
+    await camera.selectOption('default');
+    await microphone.selectOption('default');
+    await expect(camera).toHaveValue('default');
+    await expect(microphone).toHaveValue('default');
+    await expect(host.getByRole('button', { name: 'Kamerayı kapat' })).toBeEnabled();
+    await expect(host.getByRole('button', { name: 'Mikrofonu kapat' })).toBeEnabled();
+    await expectVideo(guest.locator('.person-tile video'));
+    await host.getByRole('button', { name: 'Paneli kapat' }).click();
 
     await host.getByRole('button', { name: 'Ekranı paylaş', exact: true }).click();
     await expectVideo(guest.locator('.stage video'));
@@ -49,6 +83,19 @@ test('two isolated users exchange screen, audio, camera and chat in a real room'
     await guest.getByRole('button', { name: 'Yayın ayarları' }).click();
     await expect(guest.getByText('Çözünürlük', { exact: true })).toBeVisible();
     await expect(guest.getByText(/Alım · (VP9|H264|VP8)/)).toBeVisible();
+    const stage = guest.locator('.stage');
+    const cameras = guest.locator('.people-strip');
+    const layout = guest.getByLabel('Görüşme yerleşimi');
+    await layout.selectOption('split');
+    expect((await stage.boundingBox())!.width).toBeGreaterThan((await cameras.boundingBox())!.width);
+    await layout.selectOption('cameras');
+    expect((await cameras.boundingBox())!.width).toBeGreaterThan((await stage.boundingBox())!.width);
+    await expectVideo(stage.locator('video'));
+    await guest.setViewportSize({ width: 375, height: 800 });
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    expect((await cameras.boundingBox())!.y).toBeLessThan((await stage.boundingBox())!.y);
+    await guest.setViewportSize({ width: 1440, height: 900 });
+    await layout.selectOption('content');
     await guest.getByLabel('Ekran paylaşımı profili').selectOption('motion');
     await guest.getByLabel('Kaynak destekliyorsa ekran sesini paylaş').uncheck();
     await guest.getByRole('button', { name: 'Ekranı paylaş', exact: true }).click();

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Brand, Invite } from './common';
+import { DeviceSettings } from './DeviceSettings';
 import { errorMessage, moderateParticipant } from './api';
 import type { ModerationAction, Session } from './api';
 import { mediaError, readVideoStats, startScreen } from './media';
@@ -22,11 +23,12 @@ const roomEvents = [
   RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.TrackPublished,
   RoomEvent.TrackUnpublished, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed,
   RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.ActiveSpeakersChanged,
-  RoomEvent.ConnectionQualityChanged, RoomEvent.AudioPlaybackStatusChanged, RoomEvent.MediaDevicesChanged,
+  RoomEvent.ConnectionQualityChanged, RoomEvent.AudioPlaybackStatusChanged, RoomEvent.ActiveDeviceChanged,
 ];
 
 type Message = { id: string; name: string; text: string; mine: boolean };
 type Panel = 'people' | 'chat' | 'settings' | null;
+type CallLayout = 'content' | 'split' | 'cameras';
 type VideoSource = { participant: Participant; publication: TrackPublication };
 
 export default function Call({ code, session, onExit }: {
@@ -40,6 +42,7 @@ export default function Call({ code, session, onExit }: {
   const [removed, setRemoved] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  const [layout, setLayout] = useState<CallLayout>('content');
   const [profile, setProfile] = useState<ScreenProfile>('text');
   const [withAudio, setWithAudio] = useState(true);
   const [selectedScreen, setSelectedScreen] = useState('');
@@ -110,7 +113,7 @@ export default function Call({ code, session, onExit }: {
     if (value === 'chat') setUnread(0);
   }
 
-  async function mediaAction(label: string, action: () => Promise<unknown>) {
+  async function mediaAction(label: string, action: () => Promise<unknown>, onError: (message: string) => void = setError) {
     if (mediaBusy.current || !connected) return;
     mediaBusy.current = true;
     setPending(label);
@@ -119,7 +122,7 @@ export default function Call({ code, session, onExit }: {
     try {
       await action();
     } catch (failure) {
-      setError(mediaError(failure));
+      onError(mediaError(failure));
     } finally {
       setPending(null);
       mediaBusy.current = false;
@@ -168,29 +171,31 @@ export default function Call({ code, session, onExit }: {
     </header>
     <main className="call-main" id="main">
       <div className={`call-layout ${panel ? 'with-panel' : ''}`}>
-        <div className="call-content">
-          <div className="stage" ref={stage}>
-            {active?.publication.track ? <>
-              <MediaElement track={active.publication.track} className="stage-video" />
-              <span className="stage-label"><MonitorUp size={15} /> {personName(active.participant)} · Ekran</span>
-              {document.fullscreenEnabled && <button className="icon-button fullscreen" title="Tam ekran"
-                aria-label="Tam ekran" onClick={() => {
-                  const action = document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen();
-                  void action?.catch(() => setNotice('Tarayıcı tam ekranı açamadı.'));
-                }}><Maximize size={19} /></button>}
-            </> : <div className="stage-empty">
-              <span className="stage-icon"><Monitor size={36} strokeWidth={1.45} /></span>
-              <h2>{active ? 'Yayın yükleniyor…' : 'Paylaşım alanı hazır'}</h2>
-              <p>{active ? 'Görüntü birazdan burada görünecek.' : 'Ekran paylaşıldığında burada görünür.'}</p>
+        <div className={`call-content layout-${layout}${active ? '' : ' without-screen'}`}>
+          <div className="content-stage">
+            <div className="stage" ref={stage}>
+              {active?.publication.track ? <>
+                <MediaElement track={active.publication.track} className="stage-video" />
+                <span className="stage-label"><MonitorUp size={15} /> {personName(active.participant)} · Ekran</span>
+                {document.fullscreenEnabled && <button className="icon-button fullscreen" title="Tam ekran"
+                  aria-label="Tam ekran" onClick={() => {
+                    const action = document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen();
+                    void action?.catch(() => setNotice('Tarayıcı tam ekranı açamadı.'));
+                  }}><Maximize size={19} /></button>}
+              </> : <div className="stage-empty">
+                <span className="stage-icon"><Monitor size={36} strokeWidth={1.45} /></span>
+                <h2>{active ? 'Yayın yükleniyor…' : 'Paylaşım alanı hazır'}</h2>
+                <p>{active ? 'Görüntü birazdan burada görünecek.' : 'Ekran paylaşıldığında burada görünür.'}</p>
+              </div>}
+            </div>
+            {screens.length > 1 && <div className="screen-list" aria-label="Paylaşılan ekranlar">
+              {screens.map(({ participant, publication }) => <button key={publication.trackSid}
+                className="button subtle compact" aria-pressed={active?.publication === publication}
+                onClick={() => setSelectedScreen(publication.trackSid)}>
+                <Monitor size={15} /> {personName(participant)}
+              </button>)}
             </div>}
           </div>
-          {screens.length > 1 && <div className="screen-list" aria-label="Paylaşılan ekranlar">
-            {screens.map(({ participant, publication }) => <button key={publication.trackSid}
-              className="button subtle compact" aria-pressed={active?.publication === publication}
-              onClick={() => setSelectedScreen(publication.trackSid)}>
-              <Monitor size={15} /> {personName(participant)}
-            </button>)}
-          </div>}
           <div className="people-strip" aria-label="Katılımcı kameraları">
             {people.map((person) => <PersonTile key={person.identity || 'local'} person={person} local={person === local} />)}
           </div>
@@ -203,21 +208,42 @@ export default function Call({ code, session, onExit }: {
             canModerate={connected && session.isHost} isHost={session.isHost} />}
           {panel === 'chat' && <Chat messages={messages} connected={connected} send={send} />}
           {panel === 'settings' && <div className="settings-panel">
-            <label htmlFor="screen-profile">Ekran paylaşımı profili</label>
-            <div className="select-wrap">
-              <select id="screen-profile" value={profile} onChange={(event) => setProfile(event.target.value as ScreenProfile)}
-                disabled={sharing || pending === 'screen'}>
-                <option value="text">Metin ve sunum · 1080p / 15 fps</option>
-                <option value="motion">Video ve hareket · 1080p / 30 fps</option>
-              </select>
-              <ChevronDown size={15} aria-hidden="true" />
-            </div>
-            <label className="check-row">
-              <input type="checkbox" checked={withAudio} onChange={(event) => setWithAudio(event.target.checked)}
-                disabled={sharing || pending === 'screen'} />
-              Kaynak destekliyorsa ekran sesini paylaş
-            </label>
-            <p className="panel-note">{sharing ? 'Profili değiştirmek için paylaşımı durdur.' : 'Ses için tarayıcı seçicisinde sekme sesini etkinleştir.'}</p>
+            <fieldset className="settings-group">
+              <legend>Görünüm</legend>
+              <div className="settings-field">
+                <label htmlFor="call-layout">Görüşme yerleşimi</label>
+                <div className="select-wrap">
+                  <select id="call-layout" value={layout} onChange={(event) => setLayout(event.target.value as CallLayout)}>
+                    <option value="content">İçerik odaklı</option>
+                    <option value="split">Yan yana</option>
+                    <option value="cameras">Kamera odaklı</option>
+                  </select>
+                  <ChevronDown size={15} aria-hidden="true" />
+                </div>
+              </div>
+            </fieldset>
+            <DeviceSettings room={room} disabled={!connected || !!pending}
+              runAction={(action, onError) => mediaAction('devices', action, onError)} />
+            <fieldset className="settings-group">
+              <legend>Ekran paylaşımı</legend>
+              <div className="settings-field">
+                <label htmlFor="screen-profile">Ekran paylaşımı profili</label>
+                <div className="select-wrap">
+                  <select id="screen-profile" value={profile} onChange={(event) => setProfile(event.target.value as ScreenProfile)}
+                    disabled={sharing || pending === 'screen'}>
+                    <option value="text">Metin ve sunum · 1080p / 15 fps</option>
+                    <option value="motion">Video ve hareket · 1080p / 30 fps</option>
+                  </select>
+                  <ChevronDown size={15} aria-hidden="true" />
+                </div>
+              </div>
+              <label className="check-row">
+                <input type="checkbox" checked={withAudio} onChange={(event) => setWithAudio(event.target.checked)}
+                  disabled={sharing || pending === 'screen'} />
+                Kaynak destekliyorsa ekran sesini paylaş
+              </label>
+              <p className="panel-note">{sharing ? 'Profili değiştirmek için paylaşımı durdur.' : 'Ses için tarayıcı seçicisinde sekme sesini etkinleştir.'}</p>
+            </fieldset>
             <Quality track={active?.publication.track} local={active?.participant === local} quality={local.connectionQuality} />
           </div>}
         </aside>}
