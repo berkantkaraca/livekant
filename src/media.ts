@@ -1,18 +1,19 @@
 import { AudioPresets, ScreenSharePresets, supportsVP9 } from 'livekit-client';
-import type { LocalParticipant, Track } from 'livekit-client';
+import type { LocalParticipant, ScreenShareCaptureOptions, Track, TrackPublishOptions } from 'livekit-client';
 
 export type ScreenProfile = 'text' | 'motion';
 
-export function startScreen(participant: LocalParticipant, profile: ScreenProfile, withAudio: boolean) {
+export async function startScreen(participant: LocalParticipant, profile: ScreenProfile, withAudio: boolean, refresh = false) {
   const text = profile === 'text';
   const preset = text ? ScreenSharePresets.h1080fps15 : ScreenSharePresets.h1080fps30;
-  return participant.setScreenShareEnabled(true, {
+  const capture: ScreenShareCaptureOptions = {
     resolution: preset.resolution,
     contentHint: text ? 'text' : 'motion',
     audio: withAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
     systemAudio: withAudio ? 'include' : 'exclude',
     selfBrowserSurface: 'exclude',
-  }, {
+  };
+  const publish: TrackPublishOptions = {
     screenShareEncoding: preset.encoding,
     degradationPreference: text ? 'maintain-resolution' : 'maintain-framerate',
     videoCodec: supportsVP9() ? 'vp9' : 'h264',
@@ -20,7 +21,21 @@ export function startScreen(participant: LocalParticipant, profile: ScreenProfil
     audioPreset: AudioPresets.musicHighQualityStereo,
     dtx: false,
     red: false,
-  });
+  };
+  if (!refresh) return participant.setScreenShareEnabled(true, capture, publish);
+
+  // Acquire permission before replacing the running share so cancelling keeps it alive.
+  const tracks = await participant.createScreenTracks(capture);
+  try {
+    await participant.setScreenShareEnabled(false);
+    const results = await Promise.allSettled(tracks.map((track) => participant.publishTrack(track, publish)));
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure) throw failure.reason;
+  } catch (error) {
+    await Promise.allSettled(tracks.map((track) => participant.unpublishTrack(track)));
+    tracks.forEach((track) => track.stop());
+    throw error;
+  }
 }
 
 export function mediaError(error: unknown) {

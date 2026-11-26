@@ -6,6 +6,8 @@ Odayı açtığın sekmede **Katılımcılar** panelinden misafirlerin mikrofonu
 
 **Yayın ayarları** panelinden mikrofon ve kamera kaynağını değiştirebilirsin. Tarayıcı cihazları gizliyorsa **Mikrofonları göster** veya **Kameraları göster** düğmesiyle izin isteyebilirsin. **Görüşme yerleşimi** ayarı paylaşılan ekranı ya da kameraları öne çıkarır veya ikisini yan yana gösterir. Yerleşim seçimin yalnızca kendi ekranını etkiler.
 
+Kulaklık veya ses çıkışı değişiminden sonra paylaşılan ses kesilirse **Yayın ayarları → Ekran paylaşımı → Paylaşımı yenile** düğmesini kullan. Tarayıcının seçicisinde kaynağı yeniden seç ve ses paylaşımını işaretle. Seçimi iptal edersen mevcut yayın sürer.
+
 ## Yerelde çalıştır
 
 Node.js 24, npm ve Docker Compose gerekir. Proje klasöründe:

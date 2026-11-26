@@ -46,6 +46,19 @@ test('two isolated users exchange screen, audio, camera and chat in a real room'
         if (constraints) requests.push(constraints);
         return capture(constraints);
       };
+      const display = media.getDisplayMedia.bind(media);
+      const screenCaptures: MediaStream[] = [];
+      Object.assign(window, { screenCaptures, cancelNextShare: false });
+      media.getDisplayMedia = async (constraints) => {
+        const state = window as Window & { cancelNextShare: boolean };
+        if (state.cancelNextShare) {
+          state.cancelNextShare = false;
+          throw new DOMException('Share selection cancelled', 'NotAllowedError');
+        }
+        const stream = await display(constraints);
+        screenCaptures.push(stream);
+        return stream;
+      };
     });
     await host.getByRole('button', { name: 'Yayın ayarları' }).click();
     const camera = host.getByLabel('Kamera kaynağı');
@@ -92,6 +105,31 @@ test('two isolated users exchange screen, audio, camera and chat in a real room'
     await host.getByRole('button', { name: 'Ekranı paylaş', exact: true }).click();
     await expectVideo(guest.locator('.stage video'));
     await expect(guest.locator('audio')).toHaveCount(2);
+    await host.getByRole('button', { name: 'Yayın ayarları' }).click();
+    const beforeRefresh = await guest.locator('audio').evaluateAll((elements) =>
+      elements.map((element) => ((element as HTMLAudioElement).srcObject as MediaStream).getAudioTracks()[0].id).sort());
+    await host.evaluate(() => Object.assign(window, { cancelNextShare: true }));
+    await host.getByRole('button', { name: 'Paylaşımı yenile' }).click();
+    await expect(host.getByRole('alert')).toContainText('seçim iptal edildi');
+    await expectVideo(guest.locator('.stage video'));
+    expect(await guest.locator('audio').evaluateAll((elements) =>
+      elements.map((element) => ((element as HTMLAudioElement).srcObject as MediaStream).getAudioTracks()[0].id).sort()))
+      .toEqual(beforeRefresh);
+    await host.getByRole('button', { name: 'Paylaşımı yenile' }).click();
+    await expect(host.getByText('Ekran paylaşımı yenilendi.', { exact: true })).toBeVisible();
+    await expectVideo(guest.locator('.stage video'));
+    await expect(guest.locator('audio')).toHaveCount(2);
+    await expect.poll(() => guest.locator('audio').evaluateAll((elements, previous) =>
+      elements.map((element) => ((element as HTMLAudioElement).srcObject as MediaStream).getAudioTracks()[0].id)
+        .filter((id) => previous.includes(id)).length, beforeRefresh)).toBe(1);
+    expect(await host.evaluate(() => {
+      const streams = (window as Window & { screenCaptures: MediaStream[] }).screenCaptures;
+      return streams.length === 2 && streams[0].getTracks().every((track) => track.readyState === 'ended') &&
+        streams[1].getTracks().every((track) => track.readyState === 'live');
+    })).toBe(true);
+    await expect(host.getByRole('button', { name: 'Mikrofonu kapat' })).toBeEnabled();
+    await expect(host.getByRole('button', { name: 'Kamerayı kapat' })).toBeEnabled();
+    await host.getByRole('button', { name: 'Paneli kapat' }).click();
     await guest.getByRole('button', { name: 'Yayın ayarları' }).click();
     await expect(guest.getByText('Çözünürlük', { exact: true })).toBeVisible();
     await expect(guest.getByText(/Alım · (VP9|H264|VP8)/)).toBeVisible();

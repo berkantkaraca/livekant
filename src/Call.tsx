@@ -6,7 +6,7 @@ import {
 import type { Participant, TrackPublication } from 'livekit-client';
 import {
   Activity, ArrowLeft, AudioLines, Camera, CameraOff, ChevronDown, LogOut, Maximize,
-  MessageSquare, Mic, MicOff, Monitor, MonitorOff, MonitorUp, Send, Settings2, UserMinus, Users, Volume2, X,
+  MessageSquare, Mic, MicOff, Monitor, MonitorOff, MonitorUp, RefreshCw, Send, Settings2, UserMinus, Users, Volume2, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Brand, Invite } from './common';
@@ -130,14 +130,16 @@ export default function Call({ code, session, onExit }: {
     }
   }
 
-  async function share() {
-    if (sharing) {
+  async function share(refresh = false) {
+    if (sharing && !refresh) {
       await local.setScreenShareEnabled(false);
       return;
     }
-    await startScreen(local, profile, withAudio);
+    await startScreen(local, profile, withAudio, refresh);
     if (withAudio && local.isScreenShareEnabled && !local.getTrackPublication(Track.Source.ScreenShareAudio)) {
       setNotice('Ekran paylaşılıyor. Seçilen kaynak ses sağlamadı.');
+    } else if (refresh) {
+      setNotice('Ekran paylaşımı yenilendi.');
     }
   }
 
@@ -246,6 +248,14 @@ export default function Call({ code, session, onExit }: {
                 Kaynak destekliyorsa ekran sesini paylaş
               </label>
               <p className="panel-note">{sharing ? 'Profili değiştirmek için paylaşımı durdur.' : 'Ses için tarayıcı seçicisinde sekme sesini etkinleştir.'}</p>
+              {sharing && <div className="share-recovery">
+                <button className="button subtle compact" disabled={!connected || !!pending}
+                  onClick={() => void mediaAction('screen', () => share(true))}>
+                  <RefreshCw size={16} aria-hidden="true" />
+                  {pending === 'screen' ? 'Yenileniyor…' : 'Paylaşımı yenile'}
+                </button>
+                <p className="panel-note">Kulaklık değiştirdikten sonra ses gitmiyorsa paylaşımı yenile. Açılan pencerede ses paylaşımını işaretle.</p>
+              </div>}
             </fieldset>
             <Quality track={active?.publication.track} local={active?.participant === local} quality={local.connectionQuality} />
           </div>}
@@ -281,7 +291,7 @@ export default function Call({ code, session, onExit }: {
         <Control icon={sharing ? MonitorOff : MonitorUp} label={sharing ? 'Durdur' : 'Ekranı paylaş'}
           title={sharing ? 'Paylaşımı durdur' : 'Ekranı paylaş'} pressed={sharing} highlight
           disabled={!connected || !!pending || !navigator.mediaDevices?.getDisplayMedia}
-          onClick={() => void mediaAction('screen', share)} />
+          onClick={() => void mediaAction('screen', () => share())} />
         <span className="toolbar-divider" aria-hidden="true" />
         <Control icon={Users} label="Kişiler" title="Katılımcılar" pressed={panel === 'people'} onClick={() => openPanel('people')} />
         <Control icon={MessageSquare} label="Sohbet" title={unread ? `Sohbet · ${unread} yeni mesaj` : 'Sohbet'}

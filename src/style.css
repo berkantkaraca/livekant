@@ -235,6 +235,7 @@ input[aria-invalid="true"] { border-color: var(--error); }
 .settings-group legend { padding: 0; margin-bottom: 8px; font-size: .93rem; font-weight: 680; }
 .settings-field + .settings-field { margin-top: 9px; }
 .settings-field .button, .settings-group .field-error { margin-top: 6px; }
+.share-recovery { display: grid; gap: 8px; margin-top: 12px; }
 .select-wrap { position: relative; }
 .select-wrap select { appearance: none; padding-right: 32px; }
 .select-wrap > svg { position: absolute; top: 17px; right: 11px; pointer-events: none; }
